@@ -3,7 +3,13 @@ import { GoogleGenAI, Type } from "@google/genai";
 import { motion, AnimatePresence } from "motion/react";
 import { Sparkles, Send, Loader2, Palette, Image as ImageIcon, Quote } from "lucide-react";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+const getAI = () => {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || apiKey === "MY_GEMINI_API_KEY") {
+    throw new Error("GEMINI_API_KEY is not configured. Please add it to your secrets.");
+  }
+  return new GoogleGenAI({ apiKey });
+};
 
 interface MuseResponse {
   poem: string;
@@ -15,11 +21,14 @@ export default function MuseWeaver() {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<MuseResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const generateInspiration = async () => {
     if (!input.trim()) return;
     setLoading(true);
+    setError(null);
     try {
+      const ai = getAI();
       const response = await ai.models.generateContent({
         model: "gemini-3-flash-preview",
         contents: `Generate inspiration based on the word: "${input}"`,
@@ -48,10 +57,11 @@ export default function MuseWeaver() {
         setResult(data);
       } catch (parseError) {
         console.error("JSON Parse Error:", parseError, text);
-        // Fallback or error state
+        setError("無法解析 AI 回傳的內容，請再試一次。");
       }
-    } catch (error) {
-      console.error("Muse Weaver Error:", error);
+    } catch (err: any) {
+      console.error("Muse Weaver Error:", err);
+      setError(err.message || "發生未知錯誤");
     } finally {
       setLoading(false);
     }
@@ -66,7 +76,7 @@ export default function MuseWeaver() {
         <h3 className="text-2xl font-serif italic">靈感編織助手 (Muse Weaver)</h3>
       </div>
 
-      <div className="relative mb-8">
+      <div className="relative mb-4">
         <input
           type="text"
           value={input}
@@ -83,6 +93,12 @@ export default function MuseWeaver() {
           {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
         </button>
       </div>
+
+      {error && (
+        <div className="mb-6 p-4 bg-red-500/20 border border-red-500/50 rounded-xl text-red-200 text-sm">
+          {error}
+        </div>
+      )}
 
       <AnimatePresence mode="wait">
         {result && (
